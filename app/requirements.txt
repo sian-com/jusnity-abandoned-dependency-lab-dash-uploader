@@ -1,0 +1,5 @@
+Flask==3.1.2
+Werkzeug==3.1.5
+gunicorn==23.0.0
+# 分割アップロードの受け取りに使っている部品（架空）
+./vendor/demo-chunk-box

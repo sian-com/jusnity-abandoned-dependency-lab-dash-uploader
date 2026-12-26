@@ -1,0 +1,26 @@
+name: jusnity-abandoned-dependency-lab
+
+services:
+  api:
+    build: ./app
+    environment:
+      # すべて教材用の架空の値。検査では、起動した側の環境変数で別の値に差し替える。
+      UPLOADER_TOKEN: ${LAB_UPLOADER_TOKEN:-demo-uploader-token-0001}
+      VIEWER_TOKEN: ${LAB_VIEWER_TOKEN:-demo-viewer-token-0001}
+      STORE_DIR: /data/store
+      STATE_DIR: /data/state
+      # 保存先の外に置いた、無害な目印のフォルダー。ここに何かが増えたら、保存先の外へ書き込めたことになる。
+      MARKER_DIR: /data/marker
+    volumes:
+      - lab_data:/data
+    ports:
+      - "127.0.0.1:${LAB_PORT:-60280}:8000"
+    init: true
+    tmpfs: ["/tmp"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 64
+
+volumes:
+  lab_data:

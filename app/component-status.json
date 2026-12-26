@@ -1,0 +1,12 @@
+{
+  "note": "部品の保守の状態を控えた架空の台帳です。実在の部品の情報ではありません。",
+  "components": [
+    {
+      "name": "demo-chunk-box",
+      "status": "archived",
+      "last_release": "1.4.2",
+      "fixed_release": null,
+      "comment": "開発は終了。既知の不備を直した版は出ていない。"
+    }
+  ]
+}
