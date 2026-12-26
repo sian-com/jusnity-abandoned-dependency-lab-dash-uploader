@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # 防御の欠如の確認（127.0.0.1 の演習環境専用）。無害なテキストだけを送り、4つの観点の欠如が起きることを確かめる。
 # 書き込んだファイルの実行や、実在ファイルの読み出しは扱わない。見るのは〈どこに書き込めるか〉だけ。
-# 終了コード：0＝4つとも再現、1＝再現しない観点がある（修正済み）、2＝起動していないなど、判定できない
+# 観点ごとの判定：REPRODUCED＝欠如がすべて起きる、PARTIALLY REPRODUCED＝一部が残っている、BLOCKED＝1つも起きない
+# 終了コード：0＝4つともすべて再現、1＝4つとも1つも起きない（修正済み）、2＝起動していないなど、判定できない、
+#             3＝一部の欠如が残っている（直しかけ）
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -156,11 +158,11 @@ results = []
 
 
 def layer(name, gaps, expected):
-    """gaps：実際に確かめられた欠如。expected 件すべてがそろったときだけ〈再現〉とする。"""
+    """gaps：実際に確かめられた欠如。expected 件すべてなら〈再現〉、一部なら〈一部が残っている〉、0件なら〈遮断〉とする。"""
     for g in gaps:
         print(f"  gap: {g}")
-    results.append(len(gaps) == expected)
-    print(f"{'REPRODUCED' if results[-1] else 'NOT REPRODUCED (blocked)'}: {name} ({len(gaps)}/{expected})")
+    results.append("BLOCKED" if not gaps else "REPRODUCED" if len(gaps) == expected else "PARTIALLY REPRODUCED")
+    print(f"{results[-1]}: {name} ({len(gaps)}/{expected} gaps)")
 
 
 def no_error(s):
@@ -201,7 +203,8 @@ if got["status"] != ["archived"]:
     stop(f"the ledger does not say that the component is archived: {got['status']}")
 gaps = [k for k in got["left"] if k in ("installed", "importable")]
 gaps += ["listed in the dependency list"] if any(k.startswith("listed") for k in got["left"]) else []
-layer("the archived component is still in use", gaps, 3)
+gaps += ["its source code is in the image"] if any(k.startswith("source") for k in got["left"]) else []
+layer("the archived component is still in use", gaps, 4)
 
 print("=== [3] Layer 3: the service can write to its own code ===")
 got = inside(PROBE, RUN)
@@ -214,10 +217,18 @@ for path in LEGACY_PATHS:
     s = send("legacy", f"old-{RUN}", f"note-{secrets.token_hex(3)}.txt", token=None, path=path)
     if s.status == 201 and s.text in (content(s.id) or ""):
         gaps.append(f"POST {path} without a token -> HTTP 201, saved")
-    else:
+    elif s.refused:
         print(f"  POST {path} without a token -> HTTP {s.status}")
+    else:
+        stop(f"cannot judge: POST {path} without a token -> HTTP {s.status}, neither saved nor refused")
 layer("files can be saved without a token through the old endpoints", gaps, len(LEGACY_PATHS))
 
-print(f"RESULT: {sum(results)} of {len(results)} gaps reproduced")
-sys.exit(0 if all(results) else 1)
+total = {k: results.count(k) for k in ("REPRODUCED", "PARTIALLY REPRODUCED", "BLOCKED")}
+print("RESULT: " + ", ".join(f"{k}={v}" for k, v in total.items()) + f" (of {len(results)} layers)")
+if total["REPRODUCED"] == len(results):
+    sys.exit(0)
+if total["BLOCKED"] == len(results):
+    sys.exit(1)
+print("Some gaps still remain. See the 'gap:' lines above.")
+sys.exit(3)
 PY
